@@ -62,7 +62,7 @@ read_value() {
 
 repeat() {
 	local out=
-	for ((i = 0; i < $2; i++)); do out+=$1; done
+	for ((i = 0; i < 10#$2; i++)); do out+=$1; done
 	printf '%s' "$out"
 }
 
@@ -88,9 +88,14 @@ create_repository() {
 	[[ -n $program ]] || die "$EXIT_USAGE" "--program is required"
 	[[ $a =~ ^[0-9]+$ ]] || die "$EXIT_USAGE" "--counter-a must be a non-negative integer"
 	[[ $b =~ ^[0-9]+$ ]] || die "$EXIT_USAGE" "--counter-b must be a non-negative integer"
+	a=${a#"${a%%[!0]*}"}
+	a=${a:-0}
+	b=${b#"${b%%[!0]*}"}
+	b=${b:-0}
 	[[ ! -e $repo ]] || die "$EXIT_INPUT" "$repo already exists"
 
 	local -a specs=()
+	local -A defined=() referenced=()
 	local start='' line s n1 n2
 	local -a w
 	while IFS= read -r line; do
@@ -102,15 +107,25 @@ create_repository() {
 		s=${w[0]} n1=${w[3]-} n2=${w[4]-}
 		[[ -n $start ]] || start=$s
 		case "${#w[@]} ${w[*]:1:2}" in
-		"4 inc a") specs+=("+refs/A/s${s}x*:refs/B/s${n1}xa*") ;;
-		"4 inc b") specs+=("+refs/A/s${s}x*z:refs/B/s${n1}x*bz") ;;
+		"4 inc a")
+			specs+=("+refs/A/s${s}x*:refs/B/s${n1}xa*")
+			referenced[$n1]=1
+			;;
+		"4 inc b")
+			specs+=("+refs/A/s${s}x*z:refs/B/s${n1}x*bz")
+			referenced[$n1]=1
+			;;
 		"5 dec a")
 			specs+=("+refs/A/s${s}xa*:refs/B/s${n1}x*")
 			specs+=("+refs/A/s${s}xy*:refs/B/s${n2}xy*")
+			referenced[$n1]=1
+			referenced[$n2]=1
 			;;
 		"5 dec b")
 			specs+=("+refs/A/s${s}x*bz:refs/B/s${n1}x*z")
 			specs+=("+refs/A/s${s}x*yz:refs/B/s${n2}x*yz")
+			referenced[$n1]=1
+			referenced[$n2]=1
 			;;
 		"2 halt")
 			specs+=("+refs/A/s${s}x*:refs/B/s${s}x*")
@@ -118,10 +133,18 @@ create_repository() {
 			;;
 		*) die "$EXIT_INPUT" "bad instruction: $line" ;;
 		esac
+		[[ -z ${defined[$s]+x} ]] || die "$EXIT_INPUT" "duplicate state: $s"
+		defined[$s]=1
 	done <<<"$program"
 	[[ -n $start ]] || die "$EXIT_INPUT" "the program has no instructions"
+	for s in "${!referenced[@]}"; do
+		[[ -n ${defined[$s]+x} ]] || die "$EXIT_INPUT" "undefined state: $s"
+	done
+	if ((${#a} > 3 || ${#b} > 3 || 9 + ${#start} + a + b > 255)); then
+		die "$EXIT_INPUT" "initial ref name exceeds 255 bytes"
+	fi
 
-	git init -q "$repo"
+	GIT_DEFAULT_REF_FORMAT=files git -c init.defaultRefFormat=files init -q "$repo"
 	git -C "$repo" -c user.name=git-minsky -c user.email=git-minsky@example.invalid \
 		commit -q --allow-empty -m "the object every machine ref points at"
 	local commit
