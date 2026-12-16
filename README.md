@@ -50,16 +50,16 @@ From .
  * [new ref]         refs/B/s2xaayz -> refs/A/s2xaayz
 ...
 warning: unable to access '.git/refs/H': Is a directory
-fatal: bad config line 24 in file .git/config
+fatal: bad config line ... in file .git/config
 error: could not fetch loop
 ...
 $ nix run . -- machine describe-state --repository-path /tmp/m
 {"State":"H","CounterA":0,"CounterB":6,"Halted":true}
 ```
 
-Without Nix, run `bin/git-minsky` directly. It needs Bash and Git.
+Without Nix, run `bin/git-minsky` directly. It needs Bash 4.4 or later, Git, and standard shell utilities.
 
-The two environment variables keep your own Git configuration (hooks, `fetch.*` settings) out of the experiment.
+Repository creation ignores inherited Git settings and templates. The two environment variables keep your own Git configuration out of the subsequent manual fetches; use a shell without overrides such as `GIT_DIR`.
 The `fatal:` line is how the machine halts (see [Halting](#halting)).
 
 `examples/double.prog` computes `b := 2 * a`:
@@ -71,7 +71,7 @@ The `fatal:` line is how the machine halts (see [Halting](#halting)).
 H halt
 ```
 
-`examples/` also has `add.prog` (`a := a + b`), `halve.prog` (`b := a / 2`, halting in `E` for an even `a` and in `O` for an odd one), and `forever.prog`, which never halts.
+`examples/` also has `add.prog` (`a := a + b`), `halve.prog` (`b := a / 2`, halting in `E` for an even `a` and in `O` for an odd one), `compare.prog` (halting in `E`, `G`, or `L` according to whether `a` equals, exceeds, or is less than `b`, with the larger counter retaining the difference), and `forever.prog`, which never halts.
 
 ## How it works
 
@@ -143,19 +143,29 @@ From then on, every Git process fails to read `.git/config` (`fatal: bad config 
 <state> halt
 ```
 
-The parser ignores blank lines and text after `#`.
-The state of the first instruction is the start state.
-State names use `0-9`, `A-Z`, and `a-z` except `x`.
+The parser accepts LF or CRLF and ignores blank lines and text after `#`.
+The first instruction defines the start state. Each state must be defined exactly once, and every jump target must be defined; a program need not contain a halt instruction.
+State names use ASCII `0-9`, `A-Z`, and `a-z` except lowercase `x`.
 
 ## Command line
 
 ```text
+git-minsky [--output json|text] machine validate-program --program <text|file://path>
 git-minsky [--output json|text] machine create-repository --repository-path <dir> \
     --program <text|file://path> [--counter-a <n>] [--counter-b <n>]
 git-minsky [--output json|text] machine describe-state --repository-path <dir>
 git-minsky help
 git-minsky machine help
 ```
+
+`validate-program` checks the same syntax, state names, and jump targets as `create-repository` without using Git or creating a repository. Its output contains the start state, state count, and refspec count (including the shared B-to-A copy). Validation does not execute the program or predict whether it halts or exceeds the ref length limit at runtime.
+
+```console
+$ bin/git-minsky machine validate-program --program file://examples/double.prog
+{"StartState":"1","StateCount":4,"RefspecCount":7}
+```
+
+`describe-state` reads one loose state ref after the fetch finishes and checks any halt marker against it. Running it during an active fetch or manually packing or editing refs is not supported.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -165,8 +175,8 @@ git-minsky machine help
 
 ## Limits
 
-- **Process nesting:** each step adds two nested `git fetch` processes. A program that never halts (`examples/forever.prog`) stopped after 1,812 fetches on Linux (3 minutes) with `unable to fork` and `Argument list too long`.
-- **Ref names:** the files ref backend stores each ref as a file, so a ref name is limited to 255 bytes and `A + B` to about 250. The reftable backend has no such limit, but the halting trick above relies on the files backend.
+- **Process nesting:** each step adds two nested `git fetch` processes. The limit depends on Git and the host. To inspect a potentially non-halting program, use a bounded number of `git fetch self` calls instead of `git fetch loop`.
+- **Ref names:** on a filesystem allowing 255-byte filenames, Git's `.lock` suffix leaves 250 bytes for a ref's filename. This gives `state length + A + B + 4 <= 250`. Creation checks the initial ref, but a later transition can still overflow; a failed fetch without a halt marker is not a halt. The halting trick requires the files backend.
 - **Shell:** for a local URL, Git starts `git-upload-pack` through `/bin/sh -c`. No other program runs, and the shell only starts Git.
 - **Speed:** `double` with `A = 100` takes about 40 seconds.
 
@@ -182,7 +192,7 @@ $ nix develop --command make check
 $ nix build
 ```
 
-`make check` runs shfmt, nixfmt, shellcheck, and `tests/run.sh`, which runs each example machine with `git fetch loop`.
+`make check` runs shfmt, nixfmt, shellcheck, and `tests/run.sh`. The tests use temporary local repositories to exercise the CLI and run the halting examples with `git fetch loop`. The non-halting example is checked with individual `git fetch self` calls.
 
 ## License
 

@@ -1,0 +1,10 @@
+# Cancel equal pairs: halt in E for a = b, G for a > b, or L for a < b.
+# The larger counter retains the difference; the other counter is zero.
+1 dec a 2 3
+2 dec b 1 4
+3 dec b 5 E
+4 inc a G
+5 inc b L
+E halt
+G halt
+L halt
