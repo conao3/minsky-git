@@ -98,6 +98,10 @@ expect_reject() {
 expect_reject 252 '--program is required'
 expect_reject 252 'missing value for --program' --program
 expect_reject 252 'cannot read program file' --program "file://$work/missing"
+# On Linux this opens as a regular file but reading at offset zero fails.
+if [[ -f /proc/self/mem && -r /proc/self/mem ]]; then
+	expect_reject 252 'cannot read program file' --program file:///proc/self/mem
+fi
 expect_reject 252 'must be a non-negative integer' --program 'H halt' --counter-a -1
 expect_reject 254 'line 1: invalid instruction' --program '1 jump 2'
 expect_reject 254 'line 1: invalid instruction' --program '1 dec b 2'
@@ -106,6 +110,8 @@ expect_reject 254 'line 1: invalid state name' --program $'1 inc a ax\nH halt'
 expect_reject 254 'line 2: undefined state: H' --program $'# comment\n1 dec a 1 H'
 expect_reject 254 'program has no instructions' --program $' \t# comment\r\n'
 expect_reject 254 'program has no instructions' --program ''
+: >"$work/empty.prog"
+expect_reject 254 'program has no instructions' --program "file://$work/empty.prog"
 expect_reject 254 'initial ref name is too long' --program 'H halt' --counter-a 246
 expect_reject 254 'initial ref name is too long' --program 'H halt' --counter-b 18446744073709551616
 long_state=$(printf '%0247d' 0)

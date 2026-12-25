@@ -71,6 +71,8 @@ read_program() {
 		if IFS= read -r -d '' data <&"$fd"; then
 			die "$EXIT_INPUT" "program file contains a NUL byte"
 		fi
+		# EOF assigns data even for an empty file. A read error leaves it unset.
+		[[ ${data+x} ]] || die "$EXIT_USAGE" "cannot read program file: $path"
 		exec {fd}<&-
 		printf '%s' "$data"
 		;;
