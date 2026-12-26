@@ -1,0 +1,27 @@
+git-minsky at b602e1631a9c2aed7605627d823b7d9cf5231173
+Entry points: bin/git-minsky and the default Nix package git-minsky
+Global prefix: [--output json|text] (default json)
+Help: no arguments, help, machine, machine help
+
+machine validate-program --program <text|file://path>
+  JSON StartState:string StateCount:number RefspecCount:number
+  text StartState StateCount RefspecCount
+machine create-repository --repository-path <new-dir> --program <text|file://path> [--counter-a <n>] [--counter-b <n>]
+  Nonnegative decimal counters default to 0. Leading zeros allowed.
+  JSON RepositoryPath:string Ref:string RefspecCount:number
+  text RepositoryPath Ref
+machine describe-state --repository-path <dir>
+  JSON State:string CounterA:number CounterB:number Halted:boolean
+  text State CounterA CounterB Halted
+
+Text fields are tab-separated. RefspecCount includes one B-to-A copy.
+Exit 0 success, 252 usage or unreadable input, 254 invalid program or repository.
+Program lines use LF or CRLF. Ignore blank lines and # comments.
+  <state> inc a|b <next>
+  <state> dec a|b <nonzero> <zero>
+  <state> halt
+First state starts. Names match [0-9A-Za-wyz]+ and are unique. All targets must exist.
+Loose files backend: state length + A + B + 4 <= 250 bytes.
+git fetch self advances one half-step between refs/A and refs/B.
+git fetch loop recurses until a fetch failure. A matching refs/H marker indicates halt.
+State leaf: s<state>x<A copies of a>y<B copies of b>z

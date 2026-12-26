@@ -1,0 +1,61 @@
+{
+  "base": "b602e1631a9c2aed7605627d823b7d9cf5231173",
+  "environment": "Codex Cloud Linux, Bash 5.2.37, Git 2.56.1, no Nix",
+  "command": "make test",
+  "clock": "Python perf_counter, sequential wall time including make and cleanup",
+  "runs": [
+    {
+      "seconds": 11.074494,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 8.577343,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 8.685191,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 10.139898,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 9.057616,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 9.466685,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 9.022035,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 10.882213,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 9.772093,
+      "exit": 0,
+      "ok_lines": 56
+    },
+    {
+      "seconds": 9.696544,
+      "exit": 0,
+      "ok_lines": 56
+    }
+  ],
+  "median_seconds": 9.5816145,
+  "mean_seconds": 9.6374112,
+  "failures": 0
+}

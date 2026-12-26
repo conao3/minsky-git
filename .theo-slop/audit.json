@@ -1,0 +1,43 @@
+{
+  "stage": 1,
+  "base": "b602e1631a9c2aed7605627d823b7d9cf5231173",
+  "findings": [
+    {
+      "id": "CLI-1",
+      "category": "argument handling",
+      "location": "bin/git-minsky:298-315",
+      "evidence": "`bin/git-minsky help '' extra` prints help and exits 0. The top-level case joins only the first two arguments and ignores the rest. Extra arguments should return 252."
+    },
+    {
+      "id": "TEST-1",
+      "category": "exit status coverage",
+      "location": "tests/run.sh:18-22,62,123-129,133-150,165,184,202-204",
+      "evidence": "Passing command substitution directly to expect_equal discards the producer's exit status. Correct stdout followed by exit 1 passes. Capture output in a separate assignment and check success before comparing it."
+    },
+    {
+      "id": "DOC-1",
+      "category": "incorrect example formulas",
+      "location": "examples/double.prog:1, examples/halve.prog:1, README.md:Quick start",
+      "evidence": "Both programs accumulate into B. The results are B_in + 2*A_in and B_in + floor(A_in/2). The stated formulas require initial B=0. tests/run.sh:70,75 verifies 4 and 4 for inputs (1,2) and (1,4)."
+    },
+    {
+      "id": "DUP-1",
+      "category": "duplicated setup",
+      "location": "tests/run.sh:9-11,34-41",
+      "evidence": "The timeout path duplicates git_local's clean environment and Git invocation. A shared command array could keep both paths consistent. Preserve the fallback for hosts without timeout."
+    },
+    {
+      "id": "DUP-2",
+      "category": "duplicated logic",
+      "location": "bin/git-minsky:160-163,241-242",
+      "evidence": "Three output paths add one to the length of specs for the shared copy refspec. Computing the total once after validation would keep both CLI commands consistent."
+    }
+  ],
+  "none_found": [
+    "unfailable tests",
+    "redundant wrappers",
+    "comments restating code",
+    "dead legacy paths",
+    "fixed sleeps"
+  ]
+}
