@@ -295,24 +295,33 @@ while (($#)); do
 	esac
 done
 
-case "${1-} ${2-}" in
-"machine validate-program")
-	shift 2
+if (($# == 0)) || [[ $1 == help && $# == 1 ]]; then
+	usage_top
+	exit 0
+fi
+if [[ $1 != machine ]]; then
+	usage_top >&2
+	exit "$EXIT_USAGE"
+fi
+shift
+if (($# == 0)) || [[ $1 == help && $# == 1 ]]; then
+	usage_machine
+	exit 0
+fi
+
+case $1 in
+validate-program)
+	shift
 	validate_program "$@"
 	;;
-"machine create-repository")
-	shift 2
+create-repository)
+	shift
 	create_repository "$@"
 	;;
-"machine describe-state")
-	shift 2
+describe-state)
+	shift
 	describe_state "$@"
 	;;
-"machine help" | "machine ")
-	(($# <= 2)) || die "$EXIT_USAGE" "unexpected arguments after machine help"
-	usage_machine
-	;;
-"help " | " ") usage_top ;;
 *)
 	usage_top >&2
 	exit "$EXIT_USAGE"

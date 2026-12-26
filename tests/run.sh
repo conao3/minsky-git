@@ -16,7 +16,9 @@ fail() {
 }
 
 expect_equal() {
-	local label=$1 got=$2 want=$3
+	local label=$1 want=$2 got
+	shift 2
+	got=$("$@") || fail "$label: command exited with $?"
 	[[ $got == "$want" ]] || fail "$label: got $(printf '%q' "$got"), want $(printf '%q' "$want")"
 	printf 'ok   %s\n' "$label"
 }
@@ -51,6 +53,9 @@ state() {
 	"$cli" --output text machine describe-state --repository-path "$1"
 }
 
+expect_error 252 'usage: git-minsky' "$cli" help '' extra
+expect_error 252 'usage: git-minsky' "$cli" --output text machine ''
+
 n=0
 expect() {
 	local prog=$1 a=$2 b=$3 want=$4 repo
@@ -59,7 +64,7 @@ expect() {
 	"$cli" machine create-repository --repository-path "$repo" \
 		--program "file://examples/$prog.prog" --counter-a "$a" --counter-b "$b" >/dev/null
 	fetch_halt "$repo"
-	expect_equal "$prog a=$a b=$b" "$(state "$repo")" "$want"
+	expect_equal "$prog a=$a b=$b" "$want" state "$repo"
 }
 
 expect double 0 0 $'H\t0\t0\ttrue'
@@ -121,33 +126,35 @@ expect_reject 254 'contains a NUL byte' --program "file://$work/binary.prog"
 
 printf '# comment\r\n\r\n X \tinc\tb H # inline\r\nH halt' >"$work/crlf.prog"
 expect_equal 'validate program JSON' \
-	"$("$cli" machine validate-program --program "file://$work/crlf.prog")" \
-	'{"StartState":"X","StateCount":2,"RefspecCount":4}'
+	'{"StartState":"X","StateCount":2,"RefspecCount":4}' \
+	"$cli" machine validate-program --program "file://$work/crlf.prog"
 expect_equal 'validate program text' \
-	"$("$cli" --output text machine validate-program --program 'H halt')" $'H\t1\t3'
+	$'H\t1\t3' \
+	"$cli" --output text machine validate-program --program 'H halt'
 expect_equal 'validate a non-halting program' \
-	"$("$cli" --output text machine validate-program --program file://examples/forever.prog)" $'1\t2\t4'
+	$'1\t2\t4' \
+	"$cli" --output text machine validate-program --program file://examples/forever.prog
 expect_error 254 'line 2: undefined state: H' "$cli" machine validate-program --program $'# comment\n1 inc b H'
 "$cli" machine create-repository --repository-path "$work/crlf" --program "file://$work/crlf.prog" >/dev/null
 fetch_halt "$work/crlf"
-expect_equal 'CRLF program compiles and runs' "$(state "$work/crlf")" $'H\t0\t1\ttrue'
+expect_equal 'CRLF program compiles and runs' $'H\t0\t1\ttrue' state "$work/crlf"
 
 # Inspect a non-halting program without recursive process growth.
 repo=$work/forever
 "$cli" machine create-repository --repository-path "$repo" --program file://examples/forever.prog >/dev/null
-expect_equal 'initial state in A' "$(state "$repo")" $'1\t0\t0\tfalse'
+expect_equal 'initial state in A' $'1\t0\t0\tfalse' state "$repo"
 git_local -C "$repo" fetch self >"$work/fetch.log" 2>&1
-expect_equal 'first half-step computes into B' "$(state "$repo")" $'2\t1\t0\tfalse'
+expect_equal 'first half-step computes into B' $'2\t1\t0\tfalse' state "$repo"
 [[ -f $repo/.git/refs/B/s2xayz && ! -e $repo/.git/refs/A/s1xyz ]] ||
 	fail "first half-step did not move from A to B"
 git_local -C "$repo" fetch self >"$work/fetch.log" 2>&1
-expect_equal 'second half-step copies back to A' "$(state "$repo")" $'2\t1\t0\tfalse'
+expect_equal 'second half-step copies back to A' $'2\t1\t0\tfalse' state "$repo"
 [[ -f $repo/.git/refs/A/s2xayz && ! -e $repo/.git/refs/B/s2xayz ]] ||
 	fail "second half-step did not move from B to A"
 for ((i = 0; i < 2; i++)); do
 	git_local -C "$repo" fetch self >"$work/fetch.log" 2>&1
 done
-expect_equal 'bounded loop returns to initial state' "$(state "$repo")" $'1\t0\t0\tfalse'
+expect_equal 'bounded loop returns to initial state' $'1\t0\t0\tfalse' state "$repo"
 
 git_local -C "$repo" update-ref refs/B/s2xayz HEAD
 expect_error 254 'multiple machine refs' state "$repo"
@@ -162,7 +169,7 @@ repo=$work/max-ref
 "$cli" machine create-repository --repository-path "$repo" --program 'H halt' \
 	--counter-a 245 >/dev/null
 fetch_halt "$repo"
-expect_equal 'max-length initial ref halts' "$(state "$repo")" $'H\t245\t0\ttrue'
+expect_equal 'max-length initial ref halts' $'H\t245\t0\ttrue' state "$repo"
 repo=$work/overflow
 "$cli" machine create-repository --repository-path "$repo" --program 'H inc a H' \
 	--counter-a 245 >/dev/null
@@ -181,7 +188,7 @@ GIT_DIR="$work/other/.git" GIT_WORK_TREE="$work/other" GIT_CONFIG_GLOBAL="$work/
 [[ -f $repo/.git/refs/A/sHxyz ]] || fail 'files backend did not create a loose ref'
 cmp "$work/other-config" "$work/other/.git/config" || fail 'inherited Git directory was modified'
 fetch_halt "$repo"
-expect_equal 'setup ignores inherited Git selectors, backend, and config' "$(state "$repo")" $'H\t0\t0\ttrue'
+expect_equal 'setup ignores inherited Git selectors, backend, and config' $'H\t0\t0\ttrue' state "$repo"
 
 ln -s "$work/absent" "$work/link"
 expect_error 254 'destination already exists' "$cli" machine create-repository \
@@ -200,7 +207,7 @@ PATH="$work/mock-bin:$PATH" expect_reject 254 'cannot initialize repository' --p
 	cd "$work"
 	repo=$'-parent\n/-path\t\n"\\'
 	expect_equal 'JSON escapes controls, quotes, and backslashes' \
-		"$("$cli" machine create-repository --repository-path "$repo" --program 'H halt')" \
-		'{"RepositoryPath":"-parent\u000a/-path\u0009\u000a\"\\","Ref":"refs/A/sHxyz","RefspecCount":3}'
+		'{"RepositoryPath":"-parent\u000a/-path\u0009\u000a\"\\","Ref":"refs/A/sHxyz","RefspecCount":3}' \
+		"$cli" machine create-repository --repository-path "$repo" --program 'H halt'
 	[[ -f ./$repo/.git/refs/A/sHxyz ]] || fail 'option-shaped repository path was not created'
 )

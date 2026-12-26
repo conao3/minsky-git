@@ -62,7 +62,7 @@ Without Nix, run `bin/git-minsky` directly. It needs Bash 4.4 or later, Git, and
 Repository creation ignores inherited Git settings and templates. The two environment variables keep your own Git configuration out of the subsequent manual fetches; use a shell without overrides such as `GIT_DIR`.
 The `fatal:` line is how the machine halts (see [Halting](#halting)).
 
-`examples/double.prog` computes `b := 2 * a`:
+`examples/double.prog` computes `b := b + 2 * a`:
 
 ```text
 1 dec a 2 H
@@ -71,7 +71,7 @@ The `fatal:` line is how the machine halts (see [Halting](#halting)).
 H halt
 ```
 
-`examples/` also has `add.prog` (`a := a + b`), `halve.prog` (`b := a / 2`, halting in `E` for an even `a` and in `O` for an odd one), `compare.prog` (halting in `E`, `G`, or `L` according to whether `a` equals, exceeds, or is less than `b`, with the larger counter retaining the difference), and `forever.prog`, which never halts.
+`examples/` also has `add.prog` (`a := a + b`), `halve.prog` (`b := b + floor(a / 2)`, halting in `E` for an even `a` and in `O` for an odd one), `compare.prog` (halting in `E`, `G`, or `L` according to whether `a` equals, exceeds, or is less than `b`, with the larger counter retaining the difference), and `forever.prog`, which never halts.
 
 ## How it works
 
